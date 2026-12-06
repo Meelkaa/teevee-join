@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr" data-join="start">
+<head>
+  <meta charset="utf-8">
+  <title>Teevee</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0B0B0D">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Teevee">
+  <!-- Aucune ressource tierce. Le client (scripts, styles, hls.js) arrive du Mac par le tunnel, en adresses blob. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src *; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="stylesheet" href="join.css">
+</head>
+<body data-mode="shell">
+  <main id="join" class="join" aria-live="polite">
+    <div class="join-card">
+      <svg class="join-logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="9" width="38" height="26" rx="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M18 41h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M21 17.5v9l7.5-4.5z" fill="currentColor"/></svg>
+      <h1 id="join-title">Teevee</h1>
+      <p id="join-text" class="join-text">Préparation de la connexion…</p>
+      <div id="join-spinner" class="join-spinner" role="status" aria-label="Connexion en cours"></div>
+      <p id="join-pill" class="pill" hidden></p>
+      <p id="join-hint" class="join-hint"></p>
+      <button id="join-retry" class="join-btn" type="button" hidden>Réessayer</button>
+    </div>
+  </main>
+  <div id="tunnel-toast" class="tunnel-toast" role="status" hidden></div>
+  <div id="app"></div>
+  <noscript>Teevee nécessite JavaScript.</noscript>
+  <script src="config.js"></script>
+  <script src="probe.js"></script>
+  <script type="module" src="join.js"></script>
+  <script nomodule src="nomodule.js"></script>
+</body>
+</html>

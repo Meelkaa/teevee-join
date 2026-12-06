@@ -1,0 +1,25 @@
+/* Teevee, page de l'invitée : écran d'attente sobre. Le client, une fois chargé, apporte ses propres styles. */
+:root { color-scheme: dark light; --bg: #0B0B0D; --fg: #F5F5F7; --muted: rgba(245, 245, 247, .62); --line: rgba(245, 245, 247, .14); --accent: #0A84FF; --ok: #30D158; --warn: #FFD60A; --bad: #FF453A; }
+@media (prefers-color-scheme: light) { :root { --bg: #F5F5F7; --fg: #1D1D1F; --muted: rgba(29, 29, 31, .6); --line: rgba(29, 29, 31, .12); --accent: #0071E3; --ok: #248A3D; --warn: #B25000; --bad: #D70015; } }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--fg); }
+body { font: 17px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+.join { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; padding: 24px; padding-top: calc(24px + env(safe-area-inset-top)); z-index: 50; background: var(--bg); }
+.join-card { width: 100%; max-width: 380px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+.join-card > * + * { margin-top: 14px; }
+.join-logo { width: 56px; height: 56px; color: var(--fg); opacity: .92; }
+.join h1 { font-size: 28px; line-height: 1.15; font-weight: 600; letter-spacing: -.02em; margin: 18px 0 0; }
+.join-text { color: var(--muted); margin: 8px 0 0; }
+.join-hint { color: var(--muted); font-size: 14px; min-height: 1em; max-width: 320px; }
+.join-hint:empty { display: none; }
+.join-spinner { width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--fg); animation: join-spin .9s linear infinite; margin-top: 26px; }
+@keyframes join-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .join-spinner { animation-duration: 2.4s; } }
+.pill { display: inline-block; font-size: 13px; font-weight: 500; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.pill:before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: var(--muted); }
+.pill.direct:before { background: var(--ok); } .pill.relay:before { background: var(--warn); } .pill.failed:before { background: var(--bad); }
+.join-btn { -webkit-appearance: none; appearance: none; border: 0; border-radius: 12px; padding: 12px 28px; font: inherit; font-weight: 600; color: #fff; background: var(--accent); cursor: pointer; margin-top: 22px; }
+.join-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.tunnel-toast { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 1000; font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; padding: 9px 14px; border-radius: 999px; background: rgba(30, 30, 32, .88); color: #F5F5F7; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 6px 24px rgba(0, 0, 0, .25); }
+.tunnel-toast:before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 8px; vertical-align: 0; background: #FFD60A; }
+.tunnel-toast.direct:before { background: #30D158; } .tunnel-toast.failed:before { background: #FF453A; }
