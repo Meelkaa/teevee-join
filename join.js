@@ -7,7 +7,7 @@ import { loadClient } from './loader.js';
 import { createAttach, serveWorkerRequests, stats as mediaStats } from './media.js';
 
 var CFG = self.TEEVEE_JOIN || {};
-var SIGNAL = String(CFG.signal || 'https://ntfy.sh');
+var SIGNAL = String(CFG.signal || 'https://teevee-boite.9rc9kdhb2v.workers.dev');
 var HOST = String(CFG.hostName || '').trim();
 var LAST_KEY = 'teevee.join.last';
 
@@ -42,6 +42,7 @@ var TEXTS = {
     generic: ['Échec de connexion', 'La connexion n\'a pas abouti. Réessaie dans un instant.'],
     direct: 'Connexion directe', relay: 'Via relais', viaRelay: 'Connecté via relais', failed: 'Échec de connexion', reconnecting: 'Reconnexion…', lost: 'Connexion au Mac perdue. Reconnexion…',
     lostLong: 'Toujours pas de liaison. Vérifie ta connexion ; le Mac de {who} doit être allumé, avec Teevee ouvert.',
+    noBox: 'Le service qui relie les deux appareils ne répond pas. Vérifie ta connexion Internet ; nouvel essai automatique.',
     clock: 'L\'heure de cet appareil semble décalée. Vérifie Réglages > Général > Date et heure (réglage automatique).',
     macOn: 'Le Mac de {who} doit être allumé, avec Teevee ouvert. Si l\'attente dure, demande un nouveau lien.',
     waiting: 'En attente de {who}…', secure: 'Connexion sécurisée de bout en bout.', connecting: 'Connexion…', path: 'Recherche du chemin le plus direct.',
@@ -67,6 +68,7 @@ var TEXTS = {
     generic: ['Connection failed', 'The connection did not succeed. Try again in a moment.'],
     direct: 'Direct connection', relay: 'Via relay', viaRelay: 'Connected via relay', failed: 'Connection failed', reconnecting: 'Reconnecting…', lost: 'Connection to the Mac lost. Reconnecting…',
     lostLong: 'Still not connected. Check your connection; {who}\'s Mac must be on, with Teevee open.',
+    noBox: 'The service that links the two devices is not answering. Check your Internet connection; retrying automatically.',
     clock: 'This device\'s clock seems wrong. Check Settings > General > Date & Time (set automatically).',
     macOn: '{who}\'s Mac must be on, with Teevee open. If this takes long, ask for a new link.',
     waiting: 'Waiting for {who}…', secure: 'End-to-end secure connection.', connecting: 'Connecting…', path: 'Looking for the most direct route.',
@@ -92,6 +94,7 @@ var TEXTS = {
     generic: ['Не удалось подключиться', 'Соединение не установлено. Повтори попытку чуть позже.'],
     direct: 'Прямое соединение', relay: 'Через ретранслятор', viaRelay: 'Подключено через ретранслятор', failed: 'Не удалось подключиться', reconnecting: 'Переподключение…', lost: 'Связь с Mac потеряна. Переподключение…',
     lostLong: 'Связи всё ещё нет. Проверь интернет; Mac хозяина ({who}) должен быть включён, а Teevee открыт.',
+    noBox: 'Служба, которая связывает устройства, не отвечает. Проверь интернет; попытки продолжаются автоматически.',
     clock: 'Похоже, время на устройстве неверно. Проверь: Настройки > Основные > Дата и время (автоматически).',
     macOn: 'Mac хозяина ({who}) должен быть включён, а Teevee открыт. Если ждёшь долго, попроси новую ссылку.',
     waiting: 'Ждём подключения: {who}…', secure: 'Соединение защищено сквозным шифрованием.', connecting: 'Подключение…', path: 'Ищем самый прямой путь.',
@@ -211,7 +214,8 @@ async function open(link, quiet) {
       if (quiet) return;
       if (name === 'waiting') {
         var hint = '';
-        if (info.clockSuspect) hint = T.clock;
+        if (info.unreachable) hint = T.noBox; // le Mac n'y est pour rien : ne pas envoyer la personne le vérifier
+        else if (info.clockSuspect) hint = T.clock;
         else if (info.elapsed > 15000) hint = fill(T.macOn);
         show('waiting', fill(T.waiting), T.secure, { busy: true, hint: hint, retry: info.elapsed > 15000 });
       } else if (name === 'connecting') show('connecting', T.connecting, T.path, { busy: true });

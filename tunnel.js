@@ -115,14 +115,14 @@ export async function connect(link, opts) {
     // 3 s au début, 6 s jusqu'à 2 min, puis une fois par minute ; tout de suite quand la page revient à l'écran ou le réseau.
     await mailbox.ready(6000);
     onStep('waiting', {});
-    var config = null, helloTimer = null, sent = 0;
+    var config = null, helloTimer = null, sent = 0, refused = 0; // refused : envois ratés d'affilée
     var hello = function () {
       clearTimeout(helloTimer);
       if (document.hidden && sent > 20) { helloTimer = setTimeout(hello, 60000); return; }
       // Horloge : si la boîte (ntfy) donne une heure très différente, on s'aligne sur elle (l'hôte refuse au-delà de 10 min).
       var sk = mailbox.skew();
       if (sk !== null && Math.abs(sk) > 60000) clockOffset = sk;
-      send({ type: 'hello' }).catch(function () { /* boîte injoignable : nouvel essai au prochain tour */ });
+      send({ type: 'hello' }).then(function () { refused = 0; }, function () { refused++; /* boîte injoignable : nouvel essai au prochain tour */ });
       sent++;
       helloTimer = setTimeout(hello, sent < 10 ? 3000 : sent < 25 ? 6000 : 60000);
     };
@@ -130,7 +130,7 @@ export async function connect(link, opts) {
     document.addEventListener('visibilitychange', wake); window.addEventListener('online', wake);
     hello();
     try {
-      config = await wait(['config'], opts.timeout || 0, function (elapsed) { onStep('waiting', { elapsed: elapsed, clockSuspect: clockSuspect }); });
+      config = await wait(['config'], opts.timeout || 0, function (elapsed) { onStep('waiting', { elapsed: elapsed, clockSuspect: clockSuspect, unreachable: refused >= 3 }); });
     } finally {
       clearTimeout(helloTimer);
       document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake);
