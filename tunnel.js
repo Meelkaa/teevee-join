@@ -24,6 +24,8 @@ function createMailbox(base, topic, onEnvelope) {
   function connect() {
     es = new EventSource(root + '/' + topic + '/sse');
     es.onopen = markOpen;
+    // Refus de la boîte (429, 5xx) : EventSource abandonne pour de bon, l'attente ne finirait jamais. On se réabonne.
+    es.onerror = function () { if (!closed && es.readyState === 2) setTimeout(function () { if (!closed) connect(); }, 5000); };
     es.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m && typeof m.time === 'number') serverSkew = m.time * 1000 - Date.now();
@@ -69,6 +71,7 @@ export async function connect(link, opts) {
       if (!m || m.v !== 1 || m.from !== 'h' || m.sid !== sid || typeof m.id !== 'string' || seen[m.id]) return;
       if (!(Math.abs(now() - m.ts) <= CLOCK_WINDOW)) { clockSuspect = true; return; }
       seen[m.id] = 1;
+      if (m.type === 'bye' && onBye) { onBye(String(m.reason || 'bye')); return; }
       inbox.push(m); waiters.slice().forEach(function (w) { w(); });
     });
   });
@@ -97,6 +100,7 @@ export async function connect(link, opts) {
       waiters.push(check); check();
     });
   }
+  var onBye = null; // relié : raison donnée par le Mac (accès retiré, suspension…)
   var pc = null, closed = false, closeCbs = [];
   function close(reason) {
     if (closed) return; closed = true;
@@ -107,22 +111,30 @@ export async function connect(link, opts) {
   }
 
   try {
-    // 1. hello répété (toutes les 3 s, puis 6 s) jusqu'à la configuration : le Mac peut être en veille.
+    // 1. hello répété jusqu'à la configuration : le Mac peut être en veille. La boîte publique plafonne les messages par jour :
+    // 3 s au début, 6 s jusqu'à 2 min, puis une fois par minute ; tout de suite quand la page revient à l'écran ou le réseau.
     await mailbox.ready(6000);
     onStep('waiting', {});
     var config = null, helloTimer = null, sent = 0;
     var hello = function () {
+      clearTimeout(helloTimer);
+      if (document.hidden && sent > 20) { helloTimer = setTimeout(hello, 60000); return; }
       // Horloge : si la boîte (ntfy) donne une heure très différente, on s'aligne sur elle (l'hôte refuse au-delà de 10 min).
       var sk = mailbox.skew();
       if (sk !== null && Math.abs(sk) > 60000) clockOffset = sk;
       send({ type: 'hello' }).catch(function () { /* boîte injoignable : nouvel essai au prochain tour */ });
       sent++;
-      helloTimer = setTimeout(hello, sent < 20 ? 3000 : 6000);
+      helloTimer = setTimeout(hello, sent < 10 ? 3000 : sent < 25 ? 6000 : 60000);
     };
+    var wake = function () { if (!document.hidden) hello(); };
+    document.addEventListener('visibilitychange', wake); window.addEventListener('online', wake);
     hello();
     try {
       config = await wait(['config'], opts.timeout || 0, function (elapsed) { onStep('waiting', { elapsed: elapsed, clockSuspect: clockSuspect }); });
-    } finally { clearTimeout(helloTimer); }
+    } finally {
+      clearTimeout(helloTimer);
+      document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake);
+    }
     var fpCfg = String(config.fp || '').replace(/^sha-256 /i, '');
     if (fpCfg && !equalBytes(sdpFingerprint('a=fingerprint:sha-256 ' + fpCfg), link.f)) throw tunnelError('fingerprint');
     onStep('connecting', { config: config });
@@ -194,7 +206,14 @@ export async function connect(link, opts) {
     isOpen: function () { return !closed && http.readyState === 'open'; },
     refreshPath: function () { return pathInfo(pc).then(function (i) { tunnel.path = i.path; return i.path; }); }
   };
-  http.onclose = function () { close('channel'); };
+  onBye = function (r) { close(r === 'closed' ? 'bye' : r); }; // « closed » est réservé à la page quittée
+  http.onclose = function () { setTimeout(function () { close('channel'); }, 1500); }; // la raison du Mac suit souvent la coupure de peu
+  // Chemin mort (Wi-Fi quitté pour la 4G, Mac endormi) : l'échec officiel tarde ; au bout de 5 s sans reprise, on se reconnecte.
+  var dead = 0;
+  pc.addEventListener('iceconnectionstatechange', function () {
+    clearTimeout(dead);
+    if (pc.iceConnectionState === 'disconnected') dead = setTimeout(function () { close('ice'); }, 5000);
+  });
   pc.addEventListener('connectionstatechange', function () {
     if (pc.connectionState === 'failed' || pc.connectionState === 'closed') close('ice');
   });

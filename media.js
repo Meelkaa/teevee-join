@@ -11,10 +11,13 @@
 //    Mac préfère la recopie MP4 au réencodage) ; HLS natif par le service worker en dernier essai ; sinon message clair.
 // Syntaxe ES2017 seulement.
 
-var SEG_MAX = 4 * 1024 * 1024; // une réponse Range relayée au service worker : 4 Mio au plus
+var SEG_MAX = 4 * 1024 * 1024; // une réponse Range relayée au service worker : 4 Mio au plus…
+var SEG_MIN = 512 * 1024;      // … et environ une seconde du débit constaté : rien n'est affiché avant qu'elle soit entière
+var segSize = 1024 * 1024;
+var swDeaf = false, refused = {}; // lecteur sourd au service worker (certains Safari) ; refus de décodage du fichier direct, par vidéo
 var FAKE_ORIGIN = 'https://tunnel.invalid'; // origine fictive donnée à hls.js : seul le chargeur du tunnel la lit
 
-export var stats = { swRequests: 0, swBytes: 0, hlsRequests: 0, hlsBytes: 0, mode: null };
+export var stats = { swAsked: 0, swRequests: 0, swBytes: 0, hlsRequests: 0, hlsBytes: 0, mode: null };
 
 function mseKind() {
   if (self.MediaSource && typeof self.MediaSource.isTypeSupported === 'function') return 'mse';
@@ -37,6 +40,7 @@ export function serveWorkerRequests(transport, hooks) {
   navigator.serviceWorker.onmessage = function (ev) {
     var d = ev.data, port = ev.ports && ev.ports[0];
     if (!d || d.t !== 'req' || !port) return;
+    stats.swAsked++;
     relay(transport, d, hooks).then(function (out) {
       port.postMessage(out, out.body ? [out.body] : []);
     }, function (e) {
@@ -51,10 +55,15 @@ async function relay(transport, d, hooks) {
   var isDirect = /^\/stream\/\d+\/direct/.test(path);
   var m = /^bytes=(\d+)-(\d*)$/.exec(String(d.range || '').trim());
   if (m) {
-    var a = Number(m[1]), b = m[2] === '' ? a + SEG_MAX - 1 : Math.min(Number(m[2]), a + SEG_MAX - 1);
+    var a = Number(m[1]), b = m[2] === '' ? a + segSize - 1 : Math.min(Number(m[2]), a + segSize - 1);
     headers.range = 'bytes=' + a + '-' + b;
-  } else if (isDirect) headers.range = 'bytes=0-' + (SEG_MAX - 1);
-  var r = await transport.raw(d.method === 'HEAD' ? 'HEAD' : 'GET', path, headers);
+  } else if (isDirect) headers.range = 'bytes=0-' + (segSize - 1);
+  var method = d.method === 'HEAD' ? 'HEAD' : 'GET', t0 = Date.now(), r;
+  try { r = await transport.raw(method, path, headers); } catch (e) {
+    if (!e || e.code !== 'network') throw e;
+    t0 = Date.now(); r = await transport.raw(method, path, headers); // tunnel tombé en route : même demande par le suivant, sans erreur dans le lecteur
+  }
+  if (r.body.length >= SEG_MIN / 2) segSize = Math.round(Math.max(SEG_MIN, Math.min(SEG_MAX, (segSize + r.body.length * 1000 / Math.max(1, Date.now() - t0)) / 2)));
   stats.swRequests++; stats.swBytes += r.body.length;
   if ((r.status === 401 || r.status === 403) && hooks && hooks.onMediaDenied) hooks.onMediaDenied(path);
   var body = r.body;
@@ -167,17 +176,31 @@ function attachHls(transport, video, url, opts, msg) {
       maxBufferLength: L.hlsAhead || 30, maxMaxBufferLength: L.hlsMax || 60, maxBufferSize: L.hlsBytes || 60 * 1000 * 1000, backBufferLength: L.hlsBack != null ? L.hlsBack : 30
     });
     stats.mode = 'hls.js+' + (mseKind() || 'mse');
+    var httpFails = 0, reloadTimer = 0;
+    var diag = opts.onDiag || function () {}; // journal de l'appareil (web/js/journal.js) : valeurs techniques seulement
+    hls.on(Hls.Events.FRAG_LOADED, function (_e, d) {
+      httpFails = 0; var f = d.frag || {}, s = f.stats || {}, l = s.loading || {};
+      diag('segment', { segment: f.sn, niveau: f.level, octets: s.total, ms: (l.end || 0) - (l.start || 0) });
+    });
+    hls.on(Hls.Events.LEVEL_SWITCHED, function (_e, d) { diag('palier', { niveau: d.level }); });
     hls.on(Hls.Events.ERROR, function (_e, data) {
       var code = data.response && data.response.code;
+      diag('erreur', { fatal: !!data.fatal, type: data.type, detail: data.details, statut: code, segment: data.frag && data.frag.sn });
       if (data.type === Hls.ErrorTypes.NETWORK_ERROR && (code === 401 || code === 403) && opts.onExpired) { opts.onExpired(!!data.fatal); return; }
       if (!data.fatal) return;
-      if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
-      else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+      if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+        // Refus répété du Mac : on le dit au lieu de tourner sans fin. Une coupure réseau (pas de code) se réessaie toujours.
+        var manifest = /^manifest/.test(data.details || '');
+        if (code === 507) { hls.stopLoad(); if (opts.onFatal) opts.onFatal(new Error(msg.disk || msg.error)); }
+        else if (code >= 400 && (manifest || ++httpFails > 2)) { hls.stopLoad(); if (opts.onFatal) opts.onFatal(new Error(msg.error)); }
+        else if (manifest) { clearTimeout(reloadTimer); reloadTimer = setTimeout(function () { hls.loadSource(FAKE_ORIGIN + url); }, 3000); }
+        else hls.startLoad();
+      } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
       else if (opts.onFatal) opts.onFatal(new Error(msg.error));
     });
     hls.loadSource(FAKE_ORIGIN + url);
     hls.attachMedia(video);
-    return function () { try { hls.destroy(); } catch (e) { /* ignoré */ } };
+    return function () { clearTimeout(reloadTimer); try { hls.destroy(); } catch (e) { /* ignoré */ } };
   });
 }
 
@@ -217,28 +240,36 @@ export function createAttach(env) {
   var msg = env.messages;
   return async function attachSource(video, pb, opts) {
     opts = opts || {};
-    var cleanups = [];
+    var cleanups = [], gone = false;
     var cleanup = function () { cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignoré */ } }); };
     // Les <track> ont déjà été posés par le lecteur avec l'adresse du Mac : jamais chargés (mode « disabled »), on les remplace.
     var subsReady = tunnelTracks(env.transport, video, pb);
     var url = String(pb.url || '');
+    var item = (/^\/stream\/(\d+)\//.exec(url) || [])[1] || '';
     var isHls = pb.mode === 'hls' || /\.m3u8(\?|$)/.test(url);
     var mse = mseKind();
     var sw = env.sw;
     try {
       if (isHls && mse) {
         cleanups.push(await attachHls(env.transport, video, url, opts, msg));
-      } else if (!isHls && sw.active()) {
+      } else if (!isHls && sw.active() && !(mse && (swDeaf || refused[item] >= 2))) {
         stats.mode = 'sw-direct';
+        var served = stats.swAsked;
         video.src = sw.url(url);
         cleanups.push(function () { try { video.removeAttribute('src'); video.load(); } catch (e) { /* ignoré */ } });
         // Garde-fou : si le lecteur ne démarre pas par le service worker, version HLS par MSE (si possible).
         if (mse) {
-          playable(video, 12000).then(async function (ok) {
-            if (ok || !cleanups.length) return;
+          playable(video, 5000).then(async function (ok) {
+            if (!ok && !video.error && stats.swAsked > served) ok = await playable(video, 25000); // il est bien servi : lien lent, on patiente
+            if (ok || gone) return;
+            if (stats.swAsked === served) swDeaf = true; // le lecteur ne passe pas par le service worker : inutile de réessayer
+            else refused[item] = (refused[item] || 0) + 1;
+            if (video.error) return; // le client recharge de lui-même (web/js/views/play.js) et revient ici, vers la bonne version
             cleanup();
-            try { var alt = await hlsFallback(env.transport, url); cleanups.push(await attachHls(env.transport, video, alt, opts, msg)); }
-            catch (e) { if (opts.onFatal) opts.onFatal(new Error(msg.cannotPlay)); }
+            try {
+              var alt = await hlsFallback(env.transport, url); if (gone) return;
+              var off = await attachHls(env.transport, video, alt, opts, msg); if (gone) off(); else cleanups.push(off);
+            } catch (e) { if (!gone && opts.onFatal) opts.onFatal(new Error(msg.cannotPlay)); }
           });
         } else {
           playable(video, 15000).then(function (ok) { if (!ok && cleanups.length && opts.onFatal) opts.onFatal(new Error(msg.cannotPlayOld)); });
@@ -259,17 +290,21 @@ export function createAttach(env) {
       throw e instanceof Error ? e : new Error(msg.cannotPlay);
     }
     await Promise.race([subsReady, sleep(3000)]);
-    return cleanup;
+    return function () { gone = true; cleanup(); };
   };
 }
 
-/** MP4 direct impossible ici : on redemande la même vidéo en HLS (palier le plus haut, plafonné à la source par le Mac). */
+/** MP4 direct impossible ici : on redemande la même vidéo en HLS (paliers si le lien est lent, sinon le plus haut). */
 async function hlsFallback(transport, directUrl) {
   var m = /^\/stream\/(\d+)\//.exec(directUrl);
   if (!m) throw new Error('adresse inattendue');
-  var audio = /[?&]audio=(\d+)/.exec(directUrl);
-  var r = await transport.raw('GET', '/api/items/' + m[1] + '/playback?quality=1080p' + (audio ? '&audio=' + audio[1] : ''), { accept: 'application/json' });
-  var j = JSON.parse(new TextDecoder().decode(r.body));
-  if (r.status !== 200 || !j || j.mode !== 'hls' || !j.url) throw new Error('HLS indisponible');
+  var audio = /[?&]audio=(\d+)/.exec(directUrl), op = /[?&]op=([\w-]+)/.exec(directUrl); // op : numéro d'opération du journal
+  var ask = async function (quality) {
+    var r = await transport.raw('GET', '/api/items/' + m[1] + '/playback?quality=' + quality + (audio ? '&audio=' + audio[1] : '') + (op ? '&op=' + op[1] : ''), { accept: 'application/json' });
+    return r.status === 200 ? JSON.parse(new TextDecoder().decode(r.body)) : null;
+  };
+  var j = await ask('auto'); // lien trop lent pour l'original : le Mac rend la liste à paliers
+  if (!j || j.mode !== 'hls') j = await ask('1080p');
+  if (!j || j.mode !== 'hls' || !j.url) throw new Error('HLS indisponible');
   return j.url;
 }

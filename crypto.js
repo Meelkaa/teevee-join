@@ -282,11 +282,50 @@ export async function createSigCrypto(k, options) {
   };
 }
 
-/** Empreinte a=fingerprint:sha-256 d'une description SDP, en 32 octets ; null si absente. */
+/**
+ * Empreinte a=fingerprint:sha-256 d'une description SDP, en 32 octets ; null si absente ou ambiguë.
+ * Toutes les lignes a=fingerprint doivent annoncer la même empreinte sha-256 : le navigateur peut retenir celle d'une section
+ * média plutôt que la première, un faux hôte pourrait donc montrer la bonne ici et présenter la sienne en DTLS.
+ */
 export function sdpFingerprint(sdp) {
-  var m = /a=fingerprint:sha-256 ([0-9A-Fa-f:]{95})/i.exec(String(sdp || ''));
-  if (!m) return null;
-  var hex = m[1].replace(/:/g, ''), out = new Uint8Array(32);
-  for (var i = 0; i < 32; i++) out[i] = parseInt(hex.substr(2 * i, 2), 16);
+  var lines = String(sdp || '').split('\n'), out = null;
+  for (var l = 0; l < lines.length; l++) {
+    var line = lines[l].replace(/\r$/, '');
+    if (!/^a=fingerprint/i.test(line)) continue;
+    var m = /^a=fingerprint:sha-256 ((?:[0-9a-f]{2}:){31}[0-9a-f]{2})$/i.exec(line);
+    if (!m) return null;
+    var hex = m[1].replace(/:/g, ''), fp = new Uint8Array(32);
+    for (var i = 0; i < 32; i++) fp[i] = parseInt(hex.substr(2 * i, 2), 16);
+    if (out && !equalBytes(out, fp)) return null;
+    out = fp;
+  }
   return out;
+}
+
+/**
+ * Clé de stockage du jeton de session : hôte ET empreinte DTLS du lien. L'identifiant d'hôte `h` n'est pas une preuve (il est
+ * dans chaque lien) : rangé sous `h` seul, le jeton partirait vers le Mac d'un lien forgé avec le même `h` et une autre empreinte.
+ */
+export function sessionKey(link) { return 'teevee.join.' + link.h + '.' + b64u(link.f) + '.token'; }
+
+/**
+ * Jeton de session de CE Mac, et de lui seul. La page exécute le client envoyé par le Mac joint, sur une origine commune à tous :
+ * ce code peut lire tout le stockage. Avant de le charger, on efface donc les jetons de tous les autres Mac et ce que leur client
+ * a laissé (journal, repères, réglages) ; revenir chez l'un d'eux demande un nouveau lien. `last` : fragment mémorisé avant ce
+ * lien ; il rattache un jeton rangé sans empreinte (première version) au Mac qui l'a émis, jamais à un lien forgé de même `h`.
+ * store : { get, set, del, keys } ; rend { get, set, clear }.
+ */
+export function openSession(store, link, last) {
+  var p = new URLSearchParams(last || ''), f = fromB64u(p.get('f'), 32);
+  var own = sessionKey(link), old = 'teevee.join.' + link.h + '.token';
+  var same = !!f && !!p.get('h') && sessionKey({ h: p.get('h'), f: f }) === own;
+  if (same && store.get(old) && !store.get(own)) store.set(own, store.get(old));
+  store.keys().forEach(function (name) {
+    if (/^teevee\.join\./.test(name) ? /\.token$/.test(name) && name !== own : last && !same && /^teevee/.test(name)) store.del(name);
+  });
+  return {
+    get: function () { return store.get(own); },
+    set: function (v) { store.set(own, v); },
+    clear: function () { store.del(own); }
+  };
 }
