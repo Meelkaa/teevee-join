@@ -25,7 +25,7 @@ var steps = self.__teeveeEtapes = [];
 var born = Date.now();
 function step(niv, code, msg, ctx) { steps.push({ at: Date.now(), niv: niv, code: code, msg: msg, ctx: Object.assign({ depuis_ms: Date.now() - born }, ctx) }); }
 
-// ---------- textes (français, anglais, russe : cette page s'affiche avant le client) ----------
+// ---------- textes (les sept langues : cette page s'affiche avant le client). {who} : nom de l'hôte ; {who|…} : mots à employer sans nom, quand la langue décline ; « ({who}) » disparaît sans nom ----------
 var TEXTS = {
   fr: {
     host: 'ton hôte',
@@ -52,7 +52,7 @@ var TEXTS = {
     disk: 'Le disque du Mac est presque plein. Demande à {who} d\'y libérer de la place, puis réessaie.',
     error: 'Le Mac n\'a pas pu envoyer la vidéo. Réessaie ; si cela continue, préviens {who}.',
     cannotPlay: 'La vidéo ne démarre pas à travers la connexion. Réessaie ; si cela continue, préviens {who}.',
-    cannotPlayOld: 'Cet iPad est trop ancien pour lire cette vidéo à distance. Mets à jour iPadOS (13 ou plus récent) si possible.'
+    cannotPlayOld: 'Cet appareil est trop ancien pour lire cette vidéo à distance. Si possible, mets-le à jour : iOS 17.1 ou plus récent sur iPhone, iPadOS 13 ou plus récent sur iPad.'
   },
   en: {
     host: 'your host',
@@ -79,20 +79,128 @@ var TEXTS = {
     disk: 'The Mac\'s disk is almost full. Ask {who} to free up some space, then try again.',
     error: 'The Mac could not send the video. Try again; if it keeps happening, tell {who}.',
     cannotPlay: 'The video does not start over this connection. Try again; if it keeps happening, tell {who}.',
-    cannotPlayOld: 'This iPad is too old to play this video remotely. Update iPadOS (13 or later) if you can.'
+    cannotPlayOld: 'This device is too old to play this video remotely. Update it if you can: iOS 17.1 or later on iPhone, iPadOS 13 or later on iPad.'
+  },
+  nl: {
+    host: 'je host',
+    bad_link: ['Onvolledige link', 'Deze uitnodigingslink is onvolledig of beschadigd. Vraag {who} om hem opnieuw te sturen.'],
+    no_link: ['Je link ontbreekt', 'Tik op de link in het bericht dat je kreeg om hier terug te komen. Werkt die niet meer, vraag {who} dan om hem opnieuw te sturen.'],
+    no_webrtc: ['Browser niet geschikt', 'Teevee kan vanuit deze browser geen verbinding maken. Open deze pagina in een bijgewerkte Safari of Chrome.'],
+    fingerprint: ['Verbinding geweigerd', 'Het apparaat dat antwoordde is niet de Mac van de uitnodiging (andere beveiligingsvingerafdruk). Voor de zekerheid is de verbinding verbroken.'],
+    suspended: ['Toegang gepauzeerd', 'De toegang is tijdelijk uitgezet. Probeer het later opnieuw of laat het weten aan {who}.'],
+    rate_limited: ['Te veel pogingen', 'Wacht een minuut voordat je het opnieuw probeert.'],
+    replaced: ['Elders geopend', 'Deze uitnodiging is net op een ander apparaat geopend.'],
+    ice_failed: ['Verbinden mislukt', 'Jouw netwerk en dat van de Mac laten geen directe verbinding toe. Dat komt vaak voor bij mobiel internet of hotelwifi: stap over op een ander netwerk (wifi als je mobiel internet gebruikt, mobiel internet als je op wifi zit) en probeer het opnieuw.'],
+    used: ['Nieuwe link nodig', 'Deze link is al ergens anders gebruikt of is niet meer geldig. Vraag {who} om een nieuwe.'],
+    removed: ['Toegang geweigerd of ingetrokken', 'Je verzoek is niet geaccepteerd of je toegang is ingetrokken. Klopt dat niet? Vraag {who} om een nieuwe link.'],
+    client: ['Laden mislukt', 'Je bent verbonden, maar Teevee kon niet worden geladen. Probeer het opnieuw.'],
+    generic: ['Verbinden mislukt', 'De verbinding is niet gelukt. Probeer het zo opnieuw.'],
+    direct: 'Directe verbinding', relay: 'Via relay', viaRelay: 'Verbonden via relay', failed: 'Verbinden mislukt', reconnecting: 'Opnieuw verbinden…', lost: 'Verbinding met de Mac verbroken. Opnieuw verbinden…',
+    lostLong: 'Nog steeds geen verbinding. Controleer je internet; de Mac van {who} moet aanstaan, met Teevee open.',
+    noBox: 'De dienst die beide apparaten verbindt reageert niet. Controleer je internet; we proberen het vanzelf opnieuw.',
+    clock: 'De klok van dit apparaat lijkt niet te kloppen. Kijk bij Instellingen > Algemeen > Datum en tijd (automatisch instellen).',
+    macOn: 'De Mac van {who} moet aanstaan, met Teevee open. Duurt het lang, vraag dan een nieuwe link.',
+    waiting: 'Wachten op {who}…', secure: 'Verbinding met end-to-endversleuteling.', connecting: 'Verbinden…', path: 'De meest directe route wordt gezocht.',
+    preparing: 'Verbinding voorbereiden…', connected: 'Verbonden', loading: 'Teevee laden…', retry: 'Opnieuw proberen', copyDiag: 'Diagnose kopiëren', copied: 'Gekopieerd',
+    noMse: 'Dit apparaat kan deze video niet op afstand afspelen.',
+    disk: 'De schijf van de Mac is bijna vol. Vraag {who} om ruimte vrij te maken en probeer het opnieuw.',
+    error: 'De Mac kon de video niet versturen. Probeer het opnieuw; blijft het misgaan, laat het dan weten aan {who}.',
+    cannotPlay: 'De video start niet via deze verbinding. Probeer het opnieuw; blijft het misgaan, laat het dan weten aan {who}.',
+    cannotPlayOld: 'Dit apparaat is te oud om deze video op afstand af te spelen. Werk het bij als dat kan: iOS 17.1 of nieuwer op iPhone, iPadOS 13 of nieuwer op iPad.'
+  },
+  de: {
+    host: 'dein Host',
+    bad_link: ['Unvollständiger Link', 'Dieser Einladungslink ist unvollständig oder beschädigt. Bitte {who|deinen Host}, ihn noch einmal zu schicken.'],
+    no_link: ['Dein Link fehlt', 'Tippe auf den Link in der Nachricht, die du bekommen hast, um hierher zurückzukommen. Wenn er nicht mehr funktioniert, bitte {who|deinen Host}, ihn noch einmal zu schicken.'],
+    no_webrtc: ['Browser nicht geeignet', 'Teevee kann sich aus diesem Browser nicht verbinden. Öffne diese Seite in einem aktuellen Safari oder Chrome.'],
+    fingerprint: ['Verbindung abgelehnt', 'Das Gerät, das geantwortet hat, ist nicht der Mac aus der Einladung (anderer Sicherheits-Fingerabdruck). Zur Sicherheit wurde die Verbindung getrennt.'],
+    suspended: ['Zugang pausiert', 'Der Zugang ist gerade gesperrt. Versuch es etwas später noch einmal oder sag {who|deinem Host} Bescheid.'],
+    rate_limited: ['Zu viele Versuche', 'Warte eine Minute, bevor du es noch einmal versuchst.'],
+    replaced: ['Woanders geöffnet', 'Diese Einladung wurde gerade auf einem anderen Gerät geöffnet.'],
+    ice_failed: ['Verbindung fehlgeschlagen', 'Dein Netzwerk und das des Mac lassen keine direkte Verbindung zu. Das kommt bei mobilen Daten oder Hotel-WLAN häufig vor: Wechsle in ein anderes Netzwerk (WLAN statt mobiler Daten oder umgekehrt) und versuch es noch einmal.'],
+    used: ['Neuer Link nötig', 'Dieser Link wurde schon woanders benutzt oder ist nicht mehr gültig. Bitte {who|deinen Host} um einen neuen.'],
+    removed: ['Zugang abgelehnt oder entzogen', 'Deine Anfrage wurde nicht angenommen oder dein Zugang wurde entzogen. Falls das ein Irrtum ist, bitte {who|deinen Host} um einen neuen Link.'],
+    client: ['Laden fehlgeschlagen', 'Die Verbindung steht, aber Teevee konnte nicht geladen werden. Versuch es noch einmal.'],
+    generic: ['Verbindung fehlgeschlagen', 'Die Verbindung kam nicht zustande. Versuch es gleich noch einmal.'],
+    direct: 'Direkte Verbindung', relay: 'Über Relay', viaRelay: 'Über Relay verbunden', failed: 'Verbindung fehlgeschlagen', reconnecting: 'Verbinde erneut…', lost: 'Verbindung zum Mac verloren. Verbinde erneut…',
+    lostLong: 'Immer noch keine Verbindung. Prüfe dein Internet; der Mac von {who|deinem Host} muss eingeschaltet und Teevee geöffnet sein.',
+    noBox: 'Der Dienst, der die beiden Geräte verbindet, antwortet nicht. Prüfe dein Internet; wir versuchen es automatisch weiter.',
+    clock: 'Die Uhrzeit dieses Geräts scheint nicht zu stimmen. Prüfe Einstellungen > Allgemein > Datum & Uhrzeit (automatisch einstellen).',
+    macOn: 'Der Mac von {who|deinem Host} muss eingeschaltet und Teevee geöffnet sein. Wenn es lange dauert, bitte um einen neuen Link.',
+    waiting: 'Warten auf {who|deinen Host}…', secure: 'Ende-zu-Ende-verschlüsselte Verbindung.', connecting: 'Verbinde…', path: 'Der direkteste Weg wird gesucht.',
+    preparing: 'Verbindung wird vorbereitet…', connected: 'Verbunden', loading: 'Teevee wird geladen…', retry: 'Erneut versuchen', copyDiag: 'Diagnose kopieren', copied: 'Kopiert',
+    noMse: 'Dieses Gerät kann dieses Video nicht aus der Ferne abspielen.',
+    disk: 'Der Speicher des Mac ist fast voll. Bitte {who|deinen Host}, Platz zu schaffen, und versuch es dann noch einmal.',
+    error: 'Der Mac konnte das Video nicht senden. Versuch es noch einmal; wenn es wieder passiert, sag {who|deinem Host} Bescheid.',
+    cannotPlay: 'Das Video startet über diese Verbindung nicht. Versuch es noch einmal; wenn es wieder passiert, sag {who|deinem Host} Bescheid.',
+    cannotPlayOld: 'Dieses Gerät ist zu alt, um das Video aus der Ferne abzuspielen. Aktualisiere es, wenn möglich: iOS 17.1 oder neuer auf dem iPhone, iPadOS 13 oder neuer auf dem iPad.'
+  },
+  es: {
+    host: 'tu anfitrión',
+    bad_link: ['Enlace incompleto', 'Este enlace de invitación está incompleto o dañado. Pide a {who} que te lo vuelva a enviar.'],
+    no_link: ['Falta tu enlace', 'Toca el enlace del mensaje que recibiste para volver aquí. Si ya no funciona, pide a {who} que te lo vuelva a enviar.'],
+    no_webrtc: ['Navegador no compatible', 'Teevee no puede conectarse desde este navegador. Abre esta página en Safari o Chrome actualizados.'],
+    fingerprint: ['Conexión rechazada', 'El dispositivo que ha respondido no es el Mac de la invitación (huella de seguridad distinta). Por precaución, se ha cortado la conexión.'],
+    suspended: ['Acceso suspendido', 'El acceso está suspendido por ahora. Vuelve a intentarlo más tarde o avisa a {who}.'],
+    rate_limited: ['Demasiados intentos', 'Espera un minuto antes de volver a intentarlo.'],
+    replaced: ['Abierto en otro sitio', 'Esta invitación se acaba de abrir en otro dispositivo.'],
+    ice_failed: ['Error de conexión', 'Tu red y la del Mac no permiten la conexión directa. Es habitual con datos móviles o en el wifi de un hotel: cambia de red (wifi si usas datos móviles, datos móviles si usas wifi) y vuelve a intentarlo.'],
+    used: ['Hace falta un enlace nuevo', 'Este enlace ya se ha usado en otro sitio o ya no es válido. Pide a {who} que te envíe otro.'],
+    removed: ['Acceso rechazado o retirado', 'No se ha aceptado tu solicitud o se ha retirado tu acceso. Si es un error, pide un enlace nuevo a {who}.'],
+    client: ['No se ha podido cargar', 'La conexión funciona, pero Teevee no se ha podido cargar. Vuelve a intentarlo.'],
+    generic: ['Error de conexión', 'No se ha podido conectar. Vuelve a intentarlo en un momento.'],
+    direct: 'Conexión directa', relay: 'Por repetidor', viaRelay: 'Conectado por repetidor', failed: 'Error de conexión', reconnecting: 'Reconectando…', lost: 'Se ha perdido la conexión con el Mac. Reconectando…',
+    lostLong: 'Sigue sin haber conexión. Comprueba la tuya; el Mac de {who} debe estar encendido y con Teevee abierto.',
+    noBox: 'El servicio que une los dos dispositivos no responde. Comprueba tu conexión a Internet; seguimos intentándolo.',
+    clock: 'La hora de este dispositivo parece incorrecta. Revisa Ajustes > General > Fecha y hora (ajuste automático).',
+    macOn: 'El Mac de {who} debe estar encendido y con Teevee abierto. Si tarda mucho, pide un enlace nuevo.',
+    waiting: 'Esperando a {who}…', secure: 'Conexión cifrada de extremo a extremo.', connecting: 'Conectando…', path: 'Buscando el camino más directo.',
+    preparing: 'Preparando la conexión…', connected: 'Conectado', loading: 'Cargando Teevee…', retry: 'Reintentar', copyDiag: 'Copiar el diagnóstico', copied: 'Copiado',
+    noMse: 'Este dispositivo no puede reproducir este vídeo a distancia.',
+    disk: 'El disco del Mac está casi lleno. Pide a {who} que libere espacio y vuelve a intentarlo.',
+    error: 'El Mac no ha podido enviar el vídeo. Vuelve a intentarlo; si sigue pasando, avisa a {who}.',
+    cannotPlay: 'El vídeo no arranca con esta conexión. Vuelve a intentarlo; si sigue pasando, avisa a {who}.',
+    cannotPlayOld: 'Este dispositivo es demasiado antiguo para reproducir este vídeo a distancia. Actualízalo si puedes: iOS 17.1 o posterior en el iPhone, iPadOS 13 o posterior en el iPad.'
+  },
+  it: {
+    host: 'il tuo host',
+    bad_link: ['Link incompleto', 'Questo link di invito è incompleto o danneggiato. Chiedi a {who|chi ti ha invitato} di rimandarlo.'],
+    no_link: ['Manca il tuo link', 'Tocca il link nel messaggio che hai ricevuto per tornare qui. Se non funziona più, chiedi a {who|chi ti ha invitato} di rimandarlo.'],
+    no_webrtc: ['Browser non compatibile', 'Teevee non può connettersi da questo browser. Apri questa pagina in Safari o Chrome aggiornati.'],
+    fingerprint: ['Connessione rifiutata', 'Il dispositivo che ha risposto non è il Mac dell’invito (impronta di sicurezza diversa). Per prudenza la connessione è stata interrotta.'],
+    suspended: ['Accesso sospeso', 'L’accesso è sospeso per ora. Riprova un po’ più tardi o avvisa {who}.'],
+    rate_limited: ['Troppi tentativi', 'Aspetta un minuto prima di riprovare.'],
+    replaced: ['Aperto altrove', 'Questo invito è appena stato aperto su un altro dispositivo.'],
+    ice_failed: ['Connessione non riuscita', 'La tua rete e quella del Mac non permettono il collegamento diretto. Succede spesso con i dati mobili o con il Wi-Fi di un hotel: passa a un’altra rete (Wi-Fi se usi i dati mobili, dati mobili se usi il Wi-Fi) e riprova.'],
+    used: ['Serve un nuovo link', 'Questo link è già stato usato altrove o non è più valido. Chiedi a {who|chi ti ha invitato} di mandartene uno nuovo.'],
+    removed: ['Accesso rifiutato o revocato', 'La tua richiesta non è stata accettata, o il tuo accesso è stato revocato. Se è un errore, chiedi un nuovo link a {who|chi ti ha invitato}.'],
+    client: ['Caricamento non riuscito', 'La connessione c’è, ma Teevee non si è caricato. Riprova.'],
+    generic: ['Connessione non riuscita', 'Non è stato possibile connettersi. Riprova tra un attimo.'],
+    direct: 'Connessione diretta', relay: 'Tramite relay', viaRelay: 'Connesso tramite relay', failed: 'Connessione non riuscita', reconnecting: 'Riconnessione…', lost: 'Connessione al Mac persa. Riconnessione…',
+    lostLong: 'Ancora nessun collegamento. Controlla la connessione; il Mac di {who|chi ti ha invitato} deve essere acceso, con Teevee aperto.',
+    noBox: 'Il servizio che collega i due dispositivi non risponde. Controlla la connessione a Internet; riproviamo in automatico.',
+    clock: 'L’ora di questo dispositivo sembra sbagliata. Controlla Impostazioni > Generali > Data e ora (automatiche).',
+    macOn: 'Il Mac di {who|chi ti ha invitato} deve essere acceso, con Teevee aperto. Se l’attesa è lunga, chiedi un nuovo link.',
+    waiting: 'In attesa di {who|chi ti ha invitato}…', secure: 'Connessione crittografata end-to-end.', connecting: 'Connessione…', path: 'Ricerca del percorso più diretto.',
+    preparing: 'Preparazione della connessione…', connected: 'Connesso', loading: 'Caricamento di Teevee…', retry: 'Riprova', copyDiag: 'Copia la diagnosi', copied: 'Copiato',
+    noMse: 'Questo dispositivo non può riprodurre questo video a distanza.',
+    disk: 'Il disco del Mac è quasi pieno. Chiedi a {who|chi ti ha invitato} di liberare spazio, poi riprova.',
+    error: 'Il Mac non è riuscito a inviare il video. Riprova; se continua, avvisa {who}.',
+    cannotPlay: 'Il video non parte con questa connessione. Riprova; se continua, avvisa {who}.',
+    cannotPlayOld: 'Questo dispositivo è troppo vecchio per riprodurre il video a distanza. Aggiornalo se puoi: iOS 17.1 o successivo su iPhone, iPadOS 13 o successivo su iPad.'
   },
   ru: {
     host: 'хозяин',
-    bad_link: ['Неполная ссылка', 'Ссылка-приглашение неполная или повреждена. Попроси отправить её ещё раз (пригласил(а): {who}).'],
-    no_link: ['Нет ссылки', 'Нажми на полученную ссылку в сообщении, чтобы вернуться сюда. Если она больше не работает, попроси отправить её ещё раз (пригласил(а): {who}).'],
+    bad_link: ['Неполная ссылка', 'Ссылка-приглашение неполная или повреждена. Попроси хозяина ({who}) отправить её ещё раз.'],
+    no_link: ['Нет ссылки', 'Нажми на полученную ссылку в сообщении, чтобы вернуться сюда. Если она больше не работает, попроси хозяина ({who}) отправить её ещё раз.'],
     no_webrtc: ['Браузер не поддерживается', 'Teevee не может подключиться из этого браузера. Открой эту страницу в обновлённом Safari или Chrome.'],
     fingerprint: ['Соединение отклонено', 'Ответившее устройство — не тот Mac из приглашения (другой отпечаток безопасности). Из предосторожности соединение разорвано.'],
     suspended: ['Доступ приостановлен', 'Доступ временно приостановлен. Повтори попытку позже или сообщи хозяину ({who}).'],
     rate_limited: ['Слишком много попыток', 'Подожди минуту перед новой попыткой.'],
     replaced: ['Открыто на другом устройстве', 'Это приглашение только что открыли на другом устройстве.'],
     ice_failed: ['Не удалось подключиться', 'Твоя сеть и сеть Mac не могут соединиться напрямую. Так часто бывает в мобильной сети или в Wi-Fi гостиницы: перейди в другую сеть (на Wi-Fi вместо мобильной или наоборот) и повтори попытку.'],
-    used: ['Нужна новая ссылка', 'Эта ссылка уже использована или больше не действует. Попроси новую (пригласил(а): {who}).'],
-    removed: ['Доступ отклонён или закрыт', 'Запрос не принят, или доступ закрыт. Если это ошибка, попроси новую ссылку (пригласил(а): {who}).'],
+    used: ['Нужна новая ссылка', 'Эта ссылка уже использована или больше не действует. Попроси у хозяина ({who}) новую.'],
+    removed: ['Доступ отклонён или закрыт', 'Запрос не принят, или доступ закрыт. Если это ошибка, попроси у хозяина ({who}) новую ссылку.'],
     client: ['Не удалось загрузить', 'Соединение есть, но Teevee не загрузился. Повтори попытку.'],
     generic: ['Не удалось подключиться', 'Соединение не установлено. Повтори попытку чуть позже.'],
     direct: 'Прямое соединение', relay: 'Через ретранслятор', viaRelay: 'Подключено через ретранслятор', failed: 'Не удалось подключиться', reconnecting: 'Переподключение…', lost: 'Связь с Mac потеряна. Переподключение…',
@@ -106,13 +214,12 @@ var TEXTS = {
     disk: 'Диск Mac почти заполнен. Попроси хозяина ({who}) освободить место и повтори попытку.',
     error: 'Mac не смог отправить видео. Повтори попытку; если не поможет, сообщи хозяину ({who}).',
     cannotPlay: 'Видео не запускается через это соединение. Повтори попытку; если не поможет, сообщи хозяину ({who}).',
-    cannotPlayOld: 'Этот iPad слишком старый, чтобы воспроизвести видео на расстоянии. По возможности обнови iPadOS (13 или новее).'
+    cannotPlayOld: 'Это устройство слишком старое, чтобы воспроизвести видео на расстоянии. По возможности обнови его: iOS 17.1 или новее на iPhone, iPadOS 13 или новее на iPad.'
   }
 };
-var LANG = String(navigator.language || 'fr').slice(0, 2).toLowerCase();
-if (!TEXTS[LANG]) LANG = 'fr';
+var LANG = [navigator.language].concat(navigator.languages || []).map(function (l) { return String(l || '').slice(0, 2).toLowerCase(); }).filter(function (l) { return TEXTS[l]; })[0] || 'fr';
 var T = TEXTS[LANG];
-function fill(s) { var out = s.replace(/\{who\}/g, HOST || T.host); return out.charAt(0).toUpperCase() + out.slice(1); }
+function fill(s) { if (!HOST) s = s.replace(/ \(\{who\}\)/g, ''); var out = s.replace(/\{who(?:\|([^}]*))?\}/g, function (_, alt) { return HOST || alt || T.host; }); return out.charAt(0).toUpperCase() + out.slice(1); }
 document.documentElement.lang = LANG;
 $('join-retry').textContent = T.retry;
 
@@ -125,6 +232,7 @@ function show(name, title, text, opts) {
   $('join-text').textContent = text || '';
   $('join-hint').textContent = opts.hint || '';
   $('join-spinner').hidden = !opts.busy;
+  $('join-spinner').setAttribute('aria-label', T.connecting);
   $('join-retry').hidden = !opts.retry;
   $('join-diag').hidden = name !== 'error';
 }
@@ -274,9 +382,12 @@ async function main() {
   var swReady = registerWorker();
 
   show('start', 'Teevee', T.preparing, { busy: true });
-  var t;
+  var t, again = false;
   for (var n = 0; !t; n++) {
     try { t = await open(link, false); } catch (e) {
+      // Liaison directe manquée : tout est repris une fois (nouveaux ports, nouvelles adresses) avant de le dire. Un passage raté par la 4G
+      // ou la box réussit souvent au second essai ; la reconnexion en cours de film, elle, réessaie déjà sans fin.
+      if (e && e.code === 'ice_failed' && !again) { again = true; step('avis', 'TUN-107', 'Liaison directe manquée, second essai', {}); continue; }
       // « bye » : place pas encore libérée par la page précédente (rechargements rapprochés) ou page du Mac en reprise ; ça se règle en quelques secondes.
       if (!e || e.code !== 'bye' || n >= 5) { fail((e && e.code) || 'generic'); return; }
       await new Promise(function (r) { setTimeout(r, 4000); });

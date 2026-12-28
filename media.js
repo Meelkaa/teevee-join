@@ -28,7 +28,6 @@ function pathOf(url) {
   var u = new URL(url, FAKE_ORIGIN);
   return u.pathname + u.search;
 }
-function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
 // ---------- service worker : réponses aux requêtes de <video> ----------
 /**
@@ -85,11 +84,13 @@ async function relay(transport, d, hooks) {
 }
 
 // ---------- hls.js : chargé depuis le Mac, par le tunnel ----------
-var hlsPromise = null;
+var hlsPromise = null, libTransfer = null; // libTransfer : premier gros transfert par le tunnel, donc première mesure du lien
 function loadHls(transport) {
   if (self.Hls) return Promise.resolve(self.Hls);
   if (!hlsPromise) {
+    var asked = performance.now(); // fichier déjà prêt sur le Mac : de la demande à la fin, sans se fier au premier octet (page occupée à démarrer)
     hlsPromise = transport.raw('GET', '/vendor/hls.min.js', {}).then(function (r) {
+      libTransfer = { bytes: r.body.length, ms: performance.now() - asked };
       if (r.status !== 200) throw new Error('hls.js indisponible (' + r.status + ')');
       return new Promise(function (resolve, reject) {
         var url = URL.createObjectURL(new Blob([r.body], { type: 'text/javascript' }));
@@ -112,7 +113,7 @@ function makeLoader(transport) {
   function TunnelLoader(config) { this.config = config; this.context = null; this.callbacks = null; this.ctrl = null; this.timer = 0; this.stats = newStats(); this.headers = {}; }
   TunnelLoader.prototype.load = function (context, config, callbacks) {
     var self_ = this, st = this.stats;
-    if (st.loading.start) throw new Error('chargeur déjà utilisé');
+    if (this.context) throw new Error('chargeur déjà utilisé');
     this.context = context; this.callbacks = callbacks;
     st.loading.start = performance.now();
     var headers = {};
@@ -134,6 +135,7 @@ function makeLoader(transport) {
     }).then(function (r) {
       clearTimeout(self_.timer);
       if (st.aborted) return;
+      self_.done = true;
       st.loading.end = Math.max(performance.now(), st.loading.first || st.loading.start);
       if (!st.loading.first) st.loading.first = st.loading.end;
       self_.headers = r.headers || {};
@@ -153,6 +155,7 @@ function makeLoader(transport) {
   };
   TunnelLoader.prototype.abortInternal = function () {
     clearTimeout(this.timer);
+    if (this.done) return; // hls.js détruit aussi un chargeur qui a fini : le dire « abandonné » lui faisait jeter toutes ses mesures de débit
     this.stats.aborted = true;
     if (this.ctrl) try { this.ctrl.abort(); } catch (e) { /* ignoré */ }
   };
@@ -171,16 +174,19 @@ function attachHls(transport, video, url, opts, msg) {
     if (!Hls || !Hls.isSupported || !Hls.isSupported()) throw new Error(msg.noMse);
     if (!self.MediaSource && self.ManagedMediaSource) video.disableRemotePlayback = true; // exigé par ManagedMediaSource (pas d'AirPlay)
     var L = opts.limits || {};
-    var hls = new Hls({
+    var D = opts.debit; // web/js/debit.js, venu du Mac : débit du lien sans le temps de conversion (absent d'une version plus ancienne de l'app)
+    if (D && libTransfer) D.noterTransfert(libTransfer.bytes, libTransfer.ms);
+    var hls = new Hls(D ? D.reglages(makeLoader(transport), L, opts.depart) : {
       loader: makeLoader(transport), enableWorker: true,
       maxBufferLength: L.hlsAhead || 30, maxMaxBufferLength: L.hlsMax || 60, maxBufferSize: L.hlsBytes || 60 * 1000 * 1000, backBufferLength: L.hlsBack != null ? L.hlsBack : 30
     });
+    if (D) D.piloter(hls, Hls, video);
     stats.mode = 'hls.js+' + (mseKind() || 'mse');
     var httpFails = 0, reloadTimer = 0;
     var diag = opts.onDiag || function () {}; // journal de l'appareil (web/js/journal.js) : valeurs techniques seulement
     hls.on(Hls.Events.FRAG_LOADED, function (_e, d) {
       httpFails = 0; var f = d.frag || {}, s = f.stats || {}, l = s.loading || {};
-      diag('segment', { segment: f.sn, niveau: f.level, octets: s.total, ms: (l.end || 0) - (l.start || 0) });
+      diag('segment', D ? D.noteSegment(f) : { segment: f.sn, niveau: f.level, octets: s.total, ms: (l.end || 0) - (l.start || 0) });
     });
     hls.on(Hls.Events.LEVEL_SWITCHED, function (_e, d) { diag('palier', { niveau: d.level }); });
     hls.on(Hls.Events.ERROR, function (_e, data) {
@@ -216,20 +222,27 @@ function playable(video, ms) {
 }
 
 // ---------- sous-titres : WebVTT par le tunnel, en adresses blob ----------
-async function tunnelTracks(transport, video, pb) {
-  var subs = pb.subtitles || [];
+// Seule la piste affichée est demandée, une fois l'image là : extraire des sous-titres intégrés fait relire tout le film au Mac, et les
+// demander tous d'emblée retardait la première image.
+function tunnelTracks(transport, video, pb) {
+  var subs = pb.subtitles || [], asked = {}, off = false;
   var tracks = Array.prototype.slice.call(video.querySelectorAll('track'));
-  await Promise.all(tracks.map(async function (tr, i) {
-    var s = subs[i]; if (!s || !s.url) return;
+  tracks.forEach(function (tr) { tr.removeAttribute('src'); });
+  function check() {
+    if (off || video.readyState < 2) return;
+    tracks.forEach(function (tr, i) { if (tr.track && tr.track.mode !== 'disabled' && subs[i] && subs[i].url && !asked[i]) load(tr, i); });
+  }
+  async function load(tr, i) {
+    asked[i] = true;
     try {
-      var r = await transport.raw('GET', pathOf(s.url), {});
-      if (r.status !== 200) return;
-      var blobUrl = URL.createObjectURL(new Blob([r.body], { type: 'text/vtt' }));
-      var mode = tr.track ? tr.track.mode : 'disabled';
-      tr.src = blobUrl;
-      if (tr.track) tr.track.mode = mode;
-    } catch (e) { /* sous-titre indisponible */ }
-  }));
+      var r = await transport.raw('GET', pathOf(subs[i].url), {});
+      if (r.status !== 200) throw new Error(String(r.status));
+      if (!off) tr.src = URL.createObjectURL(new Blob([r.body], { type: 'text/vtt' }));
+    } catch (e) { setTimeout(function () { asked[i] = false; check(); }, 15000); /* sous-titre indisponible : redemandé plus tard */ }
+  }
+  var timer = setInterval(check, 500); // iOS 12 n'annonce pas toujours « change » sur textTracks
+  video.addEventListener('loadeddata', check);
+  return function () { off = true; clearInterval(timer); video.removeEventListener('loadeddata', check); };
 }
 
 /**
@@ -238,12 +251,14 @@ async function tunnelTracks(transport, video, pb) {
  */
 export function createAttach(env) {
   var msg = env.messages;
+  // Lecteur chargé d'avance, une fois l'accueil affiché : 600 Ko de moins à attendre au premier film, et le lien est déjà mesuré.
+  if (mseKind()) setTimeout(function () { loadHls(env.transport).catch(function () { /* redemandé à la lecture */ }); }, 1500);
   return async function attachSource(video, pb, opts) {
     opts = opts || {};
     var cleanups = [], gone = false;
     var cleanup = function () { cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignoré */ } }); };
     // Les <track> ont déjà été posés par le lecteur avec l'adresse du Mac : jamais chargés (mode « disabled »), on les remplace.
-    var subsReady = tunnelTracks(env.transport, video, pb);
+    var stopSubs = tunnelTracks(env.transport, video, pb);
     var url = String(pb.url || '');
     var item = (/^\/stream\/(\d+)\//.exec(url) || [])[1] || '';
     var isHls = pb.mode === 'hls' || /\.m3u8(\?|$)/.test(url);
@@ -267,7 +282,7 @@ export function createAttach(env) {
             if (video.error) return; // le client recharge de lui-même (web/js/views/play.js) et revient ici, vers la bonne version
             cleanup();
             try {
-              var alt = await hlsFallback(env.transport, url); if (gone) return;
+              var alt = await hlsFallback(env.transport, url, pb); if (gone) return;
               var off = await attachHls(env.transport, video, alt, opts, msg); if (gone) off(); else cleanups.push(off);
             } catch (e) { if (!gone && opts.onFatal) opts.onFatal(new Error(msg.cannotPlay)); }
           });
@@ -275,7 +290,7 @@ export function createAttach(env) {
           playable(video, 15000).then(function (ok) { if (!ok && cleanups.length && opts.onFatal) opts.onFatal(new Error(msg.cannotPlayOld)); });
         }
       } else if (!isHls && mse) {
-        cleanups.push(await attachHls(env.transport, video, await hlsFallback(env.transport, url), opts, msg));
+        cleanups.push(await attachHls(env.transport, video, await hlsFallback(env.transport, url, pb), opts, msg));
       } else if (isHls && sw.active() && video.canPlayType('application/vnd.apple.mpegurl')) {
         // iPad sans MSE : HLS natif par le service worker, quand le lecteur de Safari passe par lui.
         stats.mode = 'sw-hls';
@@ -286,24 +301,23 @@ export function createAttach(env) {
         throw new Error(msg.cannotPlayOld);
       }
     } catch (e) {
-      cleanup();
+      cleanup(); stopSubs();
       throw e instanceof Error ? e : new Error(msg.cannotPlay);
     }
-    await Promise.race([subsReady, sleep(3000)]);
-    return function () { gone = true; cleanup(); };
+    return function () { gone = true; stopSubs(); cleanup(); };
   };
 }
 
 /** MP4 direct impossible ici : on redemande la même vidéo en HLS (paliers si le lien est lent, sinon le plus haut). */
-async function hlsFallback(transport, directUrl) {
+async function hlsFallback(transport, directUrl, pb) {
   var m = /^\/stream\/(\d+)\//.exec(directUrl);
   if (!m) throw new Error('adresse inattendue');
   var audio = /[?&]audio=(\d+)/.exec(directUrl), op = /[?&]op=([\w-]+)/.exec(directUrl); // op : numéro d'opération du journal
   var ask = async function (quality) {
-    var r = await transport.raw('GET', '/api/items/' + m[1] + '/playback?quality=' + quality + (audio ? '&audio=' + audio[1] : '') + (op ? '&op=' + op[1] : ''), { accept: 'application/json' });
+    var r = await transport.raw('GET', '/api/items/' + m[1] + '/playback?direct=0&cap=' + (pb.quality && pb.quality.cap || '1080p') + '&quality=' + quality + (audio ? '&audio=' + audio[1] : '') + (op ? '&op=' + op[1] : ''), { accept: 'application/json' });
     return r.status === 200 ? JSON.parse(new TextDecoder().decode(r.body)) : null;
   };
-  var j = await ask('auto'); // lien trop lent pour l'original : le Mac rend la liste à paliers
+  var j = await ask('auto'); // la liste à paliers, sans dépasser le réglage de la personne (un Mac plus ancien ne la rend que si le lien est lent)
   if (!j || j.mode !== 'hls') j = await ask('1080p');
   if (!j || j.mode !== 'hls' || !j.url) throw new Error('HLS indisponible');
   return j.url;
