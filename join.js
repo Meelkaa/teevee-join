@@ -30,12 +30,13 @@ var TEXTS = {
   fr: {
     host: 'ton hôte',
     bad_link: ['Lien incomplet', 'Ce lien d\'invitation est incomplet ou abîmé. Demande à {who} de te le renvoyer.'],
-    no_webrtc: ['Navigateur non compatible', 'Ce navigateur ne permet pas la connexion directe (WebRTC). Ouvre le lien dans Safari ou Chrome, à jour.'],
+    no_link: ['Il manque ton lien', 'Touche le lien reçu dans ton message pour revenir ici. S\'il ne marche plus, demande à {who} de te le renvoyer.'],
+    no_webrtc: ['Navigateur non compatible', 'Teevee ne peut pas se connecter depuis ce navigateur. Ouvre cette page dans Safari ou Chrome, à jour.'],
     fingerprint: ['Connexion refusée', 'L\'appareil qui a répondu n\'est pas le Mac de l\'invitation (empreinte de sécurité différente). Par prudence, la connexion a été coupée.'],
     suspended: ['Accès suspendus', 'Les accès sont suspendus pour le moment. Réessaie un peu plus tard, ou préviens {who}.'],
     rate_limited: ['Trop de tentatives', 'Patiente une minute avant de réessayer.'],
     replaced: ['Connexion reprise ailleurs', 'Cette invitation vient d\'être ouverte sur un autre appareil.'],
-    ice_failed: ['Échec de connexion', 'Impossible de joindre le Mac, ni en direct ni par un relais. Vérifie ta connexion Internet et réessaie.'],
+    ice_failed: ['Échec de connexion', 'Ton réseau et celui du Mac refusent de se parler directement. C\'est fréquent en 4G ou sur un Wi-Fi d\'hôtel : passe sur un autre réseau (un Wi-Fi si tu es en 4G, la 4G si tu es en Wi-Fi), puis réessaie.'],
     used: ['Lien à renouveler', 'Ce lien a déjà servi ailleurs ou n\'est plus valable. Demande à {who} de t\'en envoyer un nouveau.'],
     removed: ['Accès refusé ou retiré', 'Ta demande n\'a pas été acceptée, ou ton accès a été retiré. Demande un nouveau lien à {who} si c\'est une erreur.'],
     client: ['Chargement impossible', 'La connexion est établie, mais Teevee n\'a pas pu se charger. Réessaie.'],
@@ -56,12 +57,13 @@ var TEXTS = {
   en: {
     host: 'your host',
     bad_link: ['Incomplete link', 'This invitation link is incomplete or damaged. Ask {who} to send it again.'],
-    no_webrtc: ['Unsupported browser', 'This browser cannot make a direct connection (WebRTC). Open the link in an up-to-date Safari or Chrome.'],
+    no_link: ['Your link is missing', 'Tap the link you received in your message to come back here. If it no longer works, ask {who} to send it again.'],
+    no_webrtc: ['Unsupported browser', 'Teevee cannot connect from this browser. Open this page in an up-to-date Safari or Chrome.'],
     fingerprint: ['Connection refused', 'The device that answered is not the Mac from the invitation (different security fingerprint). The connection was cut as a precaution.'],
     suspended: ['Access paused', 'Access is paused for now. Try again a little later, or tell {who}.'],
     rate_limited: ['Too many attempts', 'Wait a minute before trying again.'],
     replaced: ['Opened elsewhere', 'This invitation has just been opened on another device.'],
-    ice_failed: ['Connection failed', 'The Mac cannot be reached, either directly or through a relay. Check your Internet connection and try again.'],
+    ice_failed: ['Connection failed', 'Your network and the Mac\'s network will not talk to each other directly. This is common on mobile data or hotel Wi-Fi: switch to another network (Wi-Fi if you are on mobile data, mobile data if you are on Wi-Fi), then try again.'],
     used: ['New link needed', 'This link was already used elsewhere or is no longer valid. Ask {who} for a new one.'],
     removed: ['Access refused or removed', 'Your request was not accepted, or your access was removed. Ask {who} for a new link if this is a mistake.'],
     client: ['Loading failed', 'You are connected, but Teevee could not load. Try again.'],
@@ -82,12 +84,13 @@ var TEXTS = {
   ru: {
     host: 'хозяин',
     bad_link: ['Неполная ссылка', 'Ссылка-приглашение неполная или повреждена. Попроси отправить её ещё раз (пригласил(а): {who}).'],
-    no_webrtc: ['Браузер не поддерживается', 'Этот браузер не умеет устанавливать прямое соединение (WebRTC). Открой ссылку в обновлённом Safari или Chrome.'],
+    no_link: ['Нет ссылки', 'Нажми на полученную ссылку в сообщении, чтобы вернуться сюда. Если она больше не работает, попроси отправить её ещё раз (пригласил(а): {who}).'],
+    no_webrtc: ['Браузер не поддерживается', 'Teevee не может подключиться из этого браузера. Открой эту страницу в обновлённом Safari или Chrome.'],
     fingerprint: ['Соединение отклонено', 'Ответившее устройство — не тот Mac из приглашения (другой отпечаток безопасности). Из предосторожности соединение разорвано.'],
     suspended: ['Доступ приостановлен', 'Доступ временно приостановлен. Повтори попытку позже или сообщи хозяину ({who}).'],
     rate_limited: ['Слишком много попыток', 'Подожди минуту перед новой попыткой.'],
     replaced: ['Открыто на другом устройстве', 'Это приглашение только что открыли на другом устройстве.'],
-    ice_failed: ['Не удалось подключиться', 'Не удаётся связаться с Mac ни напрямую, ни через ретранслятор. Проверь интернет и повтори попытку.'],
+    ice_failed: ['Не удалось подключиться', 'Твоя сеть и сеть Mac не могут соединиться напрямую. Так часто бывает в мобильной сети или в Wi-Fi гостиницы: перейди в другую сеть (на Wi-Fi вместо мобильной или наоборот) и повтори попытку.'],
     used: ['Нужна новая ссылка', 'Эта ссылка уже использована или больше не действует. Попроси новую (пригласил(а): {who}).'],
     removed: ['Доступ отклонён или закрыт', 'Запрос не принят, или доступ закрыт. Если это ошибка, попроси новую ссылку (пригласил(а): {who}).'],
     client: ['Не удалось загрузить', 'Соединение есть, но Teevee не загрузился. Повтори попытку.'],
@@ -136,19 +139,22 @@ function setPath(path) {
 function fail(code) {
   var m = T[code] && typeof T[code] !== 'string' ? T[code] : T.generic;
   step('erreur', 'TUN-105', 'Connexion refusée ou impossible', { raison: String(code).slice(0, 23) });
+  // « Ouvrir dans Safari » depuis une autre app reprend l'adresse affichée : le lien effacé y revient, sinon Safari dirait « il manque ton lien ».
+  if (code === 'no_webrtc') { try { history.replaceState(null, '', location.pathname + location.search + '#' + state.link.frag); } catch (e) { /* ignoré */ } }
   // Échec après le chargement du client : la carte est masquée, on la ramène devant le lecteur.
   $('join').hidden = false;
   $('app').hidden = true;
   Array.prototype.forEach.call(document.querySelectorAll('video'), function (v) { v.pause(); });
   setPath('failed');
-  show('error', m[0], fill(m[1]), { retry: code !== 'bad_link' && code !== 'used' && code !== 'removed' && code !== 'no_webrtc' });
+  if (code === 'no_link' || code === 'bad_link') $('join-pill').hidden = true; // rien n'a été tenté : pas d'« échec de connexion »
+  show('error', m[0], fill(m[1]), { retry: code !== 'bad_link' && code !== 'no_link' && code !== 'used' && code !== 'removed' && code !== 'no_webrtc' });
 }
-function flash(path, long) {
+function flash(path, long, blocked) {
   var t = $('tunnel-toast');
   t.className = 'tunnel-toast ' + path;
   t.textContent = path === 'direct' ? T.direct : path === 'relay' ? T.viaRelay : path === 'lost' ? T.lost : T.failed;
   if (long) {
-    t.textContent = fill(T.lostLong);
+    t.textContent = blocked ? T.ice_failed[1] : fill(T.lostLong);
     var b = document.createElement('button'); b.type = 'button'; b.textContent = T.retry; b.addEventListener('click', function () { location.reload(); });
     t.appendChild(b); t.className += ' long';
   }
@@ -161,6 +167,7 @@ function flash(path, long) {
 function readLink() {
   var frag = location.hash.replace(/^#/, '');
   var p = null;
+  state.given = !!frag;
   if (/(^|&)k=/.test(frag)) {
     p = new URLSearchParams(frag);
     // Le fragment ne part vers aucun serveur ; on l'efface tout de même de la barre d'adresse et de l'historique.
@@ -173,7 +180,8 @@ function readLink() {
   var link = { v: p.get('v'), h: p.get('h'), i: p.get('i'), k: fromB64u(p.get('k'), 32), f: fromB64u(p.get('f'), 32) };
   if (link.v !== '1' || !/^[A-Za-z0-9_-]{8,32}$/.test(link.h || '') || !/^[A-Za-z0-9_-]{8,32}$/.test(link.i || '') || !link.k || !link.f) return null;
   link.session = openSession(store, link, store.get(LAST_KEY)); // avant de remplacer le dernier lien connu
-  store.set(LAST_KEY, 'v=1&h=' + link.h + '&i=' + link.i + '&k=' + p.get('k') + '&f=' + p.get('f'));
+  link.frag = 'v=1&h=' + link.h + '&i=' + link.i + '&k=' + p.get('k') + '&f=' + p.get('f');
+  store.set(LAST_KEY, link.frag);
   return link;
 }
 
@@ -235,7 +243,8 @@ async function lost(reason) {
   if (reason === 'kicked' || reason === 'revoked' || reason === 'user_deleted') { state.link.session.clear(); store.del(LAST_KEY); fail('removed'); return; }
   step('avis', 'TUN-104', 'Tunnel perdu, reconnexion', { raison: String(reason).slice(0, 23) });
   setPath('lost'); flash('lost');
-  var slow = setTimeout(function () { if (!state.tunnel) flash('lost', true); }, 15000);
+  var blocked = false; // le Mac répond, mais le nouveau réseau (4G…) empêche la liaison directe : le dire, au lieu d'accuser le Mac
+  var slow = setTimeout(function () { if (!state.tunnel) flash('lost', true, blocked); }, 15000);
   for (var i = 0; i < 1000 && !state.tunnel; i++) {
     await new Promise(function (r) { setTimeout(r, Math.min(15000, 1000 * Math.pow(2, Math.min(i, 4)))); });
     try {
@@ -244,6 +253,7 @@ async function lost(reason) {
       return;
     } catch (e) {
       step('avis', 'TUN-106', 'Reconnexion ratée', { essai: i + 1, raison: String((e && e.code) || 'erreur').slice(0, 23) });
+      if (e && e.code === 'ice_failed') { blocked = true; flash('lost', true, true); }
       if (e && (e.code === 'fingerprint' || e.code === 'suspended')) { clearTimeout(slow); flash('failed'); fail(e.code); return; }
     }
   }
@@ -251,7 +261,7 @@ async function lost(reason) {
 
 async function main() {
   var link = readLink();
-  if (!link) { fail('bad_link'); return; }
+  if (!link) { fail(state.given ? 'bad_link' : 'no_link'); return; }
   state.link = link;
   var tokens = link.session;
   var transport = createTransport(function () { return state.tunnel && state.tunnel.isOpen() ? state.tunnel : null; }, whenReady, tokens);

@@ -19,13 +19,13 @@ export function tunnelError(code, message) { var e = new Error(message || code);
 // (text/plain, options en paramètres : aucune requête préalable CORS). Le champ « time » de ntfy sert d'horloge de secours.
 function createMailbox(base, topic, onEnvelope) {
   var root = String(base).replace(/\/+$/, '');
-  var es = null, opened = false, openWaiters = [], serverSkew = null, closed = false;
-  function markOpen() { opened = true; openWaiters.splice(0).forEach(function (f) { f(); }); }
+  var es = null, retry = 5000, opened = false, openWaiters = [], serverSkew = null, closed = false;
+  function markOpen() { opened = true; retry = 5000; openWaiters.splice(0).forEach(function (f) { f(); }); }
   function connect() {
     es = new EventSource(root + '/' + topic + '/sse');
     es.onopen = markOpen;
     // Refus de la boîte (429, 5xx) : EventSource abandonne pour de bon, l'attente ne finirait jamais. On se réabonne.
-    es.onerror = function () { if (!closed && es.readyState === 2) setTimeout(function () { if (!closed) connect(); }, 5000); };
+    es.onerror = function () { if (!closed && es.readyState === 2) { setTimeout(function () { if (!closed) connect(); }, retry); retry = Math.min(60000, retry * 2); } };
     es.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m && typeof m.time === 'number') serverSkew = m.time * 1000 - Date.now();
