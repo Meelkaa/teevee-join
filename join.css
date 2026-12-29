@@ -7,7 +7,7 @@ body { font: 17px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvet
 .join { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 24px; padding: calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); z-index: 50; background: var(--bg); }
 .join-card { width: 100%; max-width: 380px; margin: auto; /* centrée, et défile si elle dépasse (iPhone en paysage) */ text-align: center; display: flex; flex-direction: column; align-items: center; }
 .join-card > * + * { margin-top: 14px; }
-.join-logo { width: 56px; height: 56px; color: var(--fg); opacity: .92; }
+.join-logo { width: 56px; height: 56px; }
 .join h1 { font-size: 28px; line-height: 1.15; font-weight: 600; letter-spacing: -.02em; margin: 18px 0 0; }
 .join-text { color: var(--muted); margin: 8px 0 0; }
 .join-hint { color: var(--muted); font-size: 14px; min-height: 1em; max-width: 320px; }

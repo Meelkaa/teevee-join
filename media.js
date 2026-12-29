@@ -89,8 +89,15 @@ function loadHls(transport) {
   if (self.Hls) return Promise.resolve(self.Hls);
   if (!hlsPromise) {
     var asked = performance.now(); // fichier déjà prêt sur le Mac : de la demande à la fin, sans se fier au premier octet (page occupée à démarrer)
-    hlsPromise = transport.raw('GET', '/vendor/hls.min.js', {}).then(function (r) {
-      libTransfer = { bytes: r.body.length, ms: performance.now() - asked };
+    // Un canal qui démarre monte en débit : le début du transfert (aller-retour, montée) faisait passer un bon lien pour un lien à 2 Mb/s, donc
+    // un premier palier de 240p. Seule compte la fin, à partir du premier tiers reçu ; trois fois la moyenne au plus, si tout arrive d'un bloc.
+    var tiers = null;
+    hlsPromise = transport.raw('GET', '/vendor/hls.min.js', {}, undefined, undefined, function (n) {
+      if (!tiers && n > 150 * 1024) tiers = { n: n, at: performance.now() };
+    }).then(function (r) {
+      var fin = performance.now(), ms = fin - asked, reste = tiers ? r.body.length - tiers.n : 0;
+      if (reste > 128 * 1024) ms = Math.max(ms / 3, Math.min(ms, (fin - tiers.at) * r.body.length / reste));
+      libTransfer = { bytes: r.body.length, ms: ms };
       if (r.status !== 200) throw new Error('hls.js indisponible (' + r.status + ')');
       return new Promise(function (resolve, reject) {
         var url = URL.createObjectURL(new Blob([r.body], { type: 'text/javascript' }));
